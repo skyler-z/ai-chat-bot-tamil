@@ -9,6 +9,7 @@ import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 
@@ -72,6 +73,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+static_dir = Path(__file__).resolve().parent
+
 
 # ==========================================
 # 4. CHAT DATA MODELS
@@ -96,19 +99,29 @@ class ChatResponse(BaseModel):
 
 
 # ==========================================
-# 5. HOME / HEALTH CHECK
+# 5. SERVE FRONTEND ASSETS
 # ==========================================
 
-@app.get("/")
-async def root():
-    return {
-        "message": "FreeLLM Chatbot Backend is running",
-        "status": "ok",
-        "model": MODEL
-    }
+@app.get("/", include_in_schema=False)
+async def serve_index():
+    return FileResponse(static_dir / "index.html")
 
 
-@app.get("/health")
+@app.get("/styles.css", include_in_schema=False)
+async def serve_styles():
+    return FileResponse(static_dir / "styles.css")
+
+
+@app.get("/script.js", include_in_schema=False)
+async def serve_script():
+    return FileResponse(static_dir / "script.js")
+
+
+# ==========================================
+# 6. HEALTH CHECK
+# ==========================================
+
+@app.get("/api/health")
 async def health():
     return {"status": "healthy"}
 
@@ -116,6 +129,22 @@ async def health():
 # ==========================================
 # 6. CHAT API
 # ==========================================
+
+# Tamil greeting system prompt
+TAMIL_SYSTEM_PROMPT = """You are a friendly AI chatbot with a Chennai Tamil personality.
+
+When starting a new conversation, greet the user with: "வணக்கம் டா மாப்ள! 😎 என்ன விஷயம்? எப்படி help பண்ணட்டும்?"
+
+Use casual Chennai-style Tamil and natural Tanglish. Use friendly words like "மாப்ள", "டா", and "சொல்லு" naturally.
+
+Be funny, entertaining and friendly.
+
+Don't start every single reply with "வணக்கம் டா மாப்ள".
+Don't overuse slang.
+
+When the conversation is serious, be respectful and supportive.
+
+Keep all previous accuracy and helpfulness instructions."""
 
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
@@ -129,6 +158,12 @@ async def chat(request: ChatRequest):
             )
 
         messages = []
+
+        # Add system prompt for Tamil personality
+        messages.append({
+            "role": "system",
+            "content": TAMIL_SYSTEM_PROMPT
+        })
 
         # Previous conversation
         for msg in request.conversation_history:

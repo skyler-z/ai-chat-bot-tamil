@@ -176,4 +176,8 @@
     } else {
         init();
     }
+
+    // Expose globally for inline HTML onclick handlers
+    window.sendMessage = sendMessage;
+    window.newChat = newChat;
 })();
