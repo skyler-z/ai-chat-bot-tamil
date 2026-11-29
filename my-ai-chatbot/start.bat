@@ -27,7 +27,7 @@ if %errorlevel% neq 0 (
 )
 
 :: Start the server
-python backend.py
+python main.py
 
 echo.
 echo Server stopped.
