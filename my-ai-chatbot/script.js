@@ -1,5 +1,5 @@
 /*
- * Chatbot Frontend JavaScript
+ * SYNC AI Assistant Frontend
  * Handles sending messages, receiving AI responses, and managing chat state.
  * Never exposes API keys or secrets to the client.
  */
@@ -12,6 +12,7 @@
     // State
     let conversationHistory = [];
     let isSending = false;
+    let reducedMotion = false;
 
     // DOM Elements
     const chatArea = document.getElementById('chatArea');
@@ -19,9 +20,18 @@
     const sendBtn = document.querySelector('.send-btn');
     const loadingSpinner = document.getElementById('loadingSpinner');
     const newChatBtn = document.querySelector('.new-chat-btn');
+    const thinkingIndicator = document.createElement('div');
 
     // Initialize
     function init() {
+        // Check for reduced motion preference
+        reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        // Setup reduced motion media query listener
+        window.matchMedia('(prefers-reduced-motion: reduce)').addListener(e => {
+            reducedMotion = e.matches;
+        });
+
         // Focus the input field
         messageInput.focus();
 
@@ -38,12 +48,63 @@
         window.addEventListener('focus', () => messageInput.focus());
     }
 
+    // Create thinking indicator
+    function createThinkingIndicator() {
+        thinkingIndicator.className = 'thinking-indicator';
+        thinkingIndicator.innerHTML = `
+            <div class="thinking-dots">
+                <div class="thinking-dot active"></div>
+                <div class="thinking-dot"></div>
+                <div class="thinking-dot"></div>
+            </div>
+            <span>SYNC is thinking...</span>
+        `;
+        chatArea.appendChild(thinkingIndicator);
+        chatArea.scrollTo({
+            top: chatArea.scrollHeight,
+            behavior: reducedMotion ? 'auto' : 'smooth'
+        });
+    }
+
+    // Remove thinking indicator
+    function removeThinkingIndicator() {
+        if (thinkingIndicator.parentNode) {
+            thinkingIndicator.parentNode.removeChild(thinkingIndicator);
+        }
+    }
+
     // Handle keyboard input
     function handleKeyDown(event) {
         // Shift+Enter = new line, Enter = send (without shift)
         if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault();
             sendMessage();
+        }
+    }
+
+    // Show/hide loading spinner and thinking indicator
+    function showLoading(show) {
+        if (show) {
+            loadingSpinner.style.display = 'flex';
+            messageInput.disabled = true;
+            sendBtn.disabled = true;
+            sendBtn.classList.add('loading');
+        } else {
+            loadingSpinner.style.display = 'none';
+            messageInput.disabled = false;
+            sendBtn.disabled = false;
+            sendBtn.classList.remove('loading');
+        }
+    }
+
+    // Show thinking indicator
+    function showThinking(show) {
+        if (show) {
+            createThinkingIndicator();
+            showLoading(true);
+        } else {
+            removeThinkingIndicator();
+            showLoading(false);
         }
     }
 
@@ -66,8 +127,8 @@
         // Add to conversation history
         conversationHistory.push({ role: 'user', content: text });
 
-        // Show loading indicator
-        showLoading(true);
+        // Show thinking indicator
+        showThinking(true);
 
         isSending = true;
         sendBtn.disabled = true;
@@ -88,6 +149,9 @@
 
             const data = await response.json();
 
+            // Hide thinking indicator
+            showThinking(false);
+
             if (data.success && data.response) {
                 // Display AI response
                 addMessage(data.response, 'assistant');
@@ -98,6 +162,8 @@
             }
         } catch (error) {
             console.error('Chat error:', error);
+            // Hide thinking indicator on error
+            showThinking(false);
             addMessage('Network error. Please check your backend is running.', 'assistant');
         } finally {
             // Hide loading indicator
@@ -109,17 +175,24 @@
         }
     }
 
+    // Escape HTML special characters
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
     // Add a message to the chat area
     function addMessage(content, role) {
         const messageDiv = document.createElement('div');
         messageDiv.className = `message ${role}`;
 
-        const now = new Date();
-        const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        // Format content - preserve newlines and basic formatting
+        const formattedContent = formatMessageContent(content);
 
         messageDiv.innerHTML = `
-            <div class="message-content">${escapeHtml(content)}</div>
-            <div class="message-time">${timeStr}</div>
+            <div class="message-content">${formattedContent}</div>
+            <div class="message-time"></div>
         `;
 
         chatArea.appendChild(messageDiv);
@@ -127,20 +200,26 @@
         // Auto-scroll to bottom
         chatArea.scrollTo({
             top: chatArea.scrollHeight,
-            behavior: 'smooth'
+            behavior: reducedMotion ? 'auto' : 'smooth'
         });
     }
 
-    // Show/hide loading spinner
-    function showLoading(show) {
-        if (show) {
-            loadingSpinner.style.display = 'flex';
-            messageInput.disabled = true;
-            sendBtn.disabled = true;
-        } else {
-            loadingSpinner.style.display = 'none';
-            messageInput.disabled = false;
-        }
+    // Format message content for better readability
+    function formatMessageContent(content) {
+        if (!content) return '';
+
+        // Convert newlines to <br>
+        let formatted = content.replace(/\n/g, '<br>');
+
+        // Basic formatting for bold, italic, code
+        formatted = formatted.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        formatted = formatted.replace(/\*(.*?)\*/g, '<em>$1</em>');
+        formatted = formatted.replace(/`(.*?)`/g, '<code>$1</code>');
+
+        // Format lists
+        formatted = formatted.replace(/^[\s-*+]\s+/gm, '<li>$&</li>');
+
+        return formatted;
     }
 
     // New chat - reset everything
@@ -152,27 +231,23 @@
         const welcomeDiv = document.createElement('div');
         welcomeDiv.className = 'message assistant';
         welcomeDiv.innerHTML = `
-            <div class="message-content">Welcome to FreeLLM Chat! Start by sending a message.</div>
+            <div class="message-content">Welcome to SYNC! Start by sending a message.</div>
             <div class="message-time">Ready</div>
         `;
         chatArea.appendChild(welcomeDiv);
 
+        // Remove any leftover thinking indicator
+        removeThinkingIndicator();
+
         chatArea.scrollTo({
             top: chatArea.scrollHeight,
-            behavior: 'smooth'
+            behavior: reducedMotion ? 'auto' : 'smooth'
         });
-    }
-
-    // Escape HTML special characters
-    function escapeHtml(text) {
-        const div = document.createElement('div');
-        div.textContent = text;
-        return div.innerHTML;
     }
 
     // Start when DOM is ready
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentocomplete', init);
+        document.addEventListener('DOMContentLoaded', init);
     } else {
         init();
     }

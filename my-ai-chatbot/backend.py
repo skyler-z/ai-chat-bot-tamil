@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""FreeLLM Chatbot Backend"""
+"""FreeLLM Chatbot Backend - customized as SYNC"""
 
 import os
 from pathlib import Path
@@ -60,8 +60,8 @@ client = anthropic.Anthropic(
 # ==========================================
 
 app = FastAPI(
-    title="FreeLLM Chatbot Backend",
-    description="Claude AI chatbot using FreeLLMAPI",
+    title="SYNC AI Assistant",
+    description="A modern AI assistant named sync",
     version="1.0.0"
 )
 
@@ -117,6 +117,16 @@ async def serve_script():
     return FileResponse(static_dir / "script.js")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+async def serve_favicon():
+    return FileResponse(static_dir / "favicon.ico")
+
+
+@app.get("/sync-logo.jpeg", include_in_schema=False)
+async def serve_logo():
+    return FileResponse(static_dir / "sync-logo.jpeg")
+
+
 # ==========================================
 # 6. HEALTH CHECK
 # ==========================================
@@ -127,24 +137,41 @@ async def health():
 
 
 # ==========================================
-# 6. CHAT API
+# 7. CHAT API
 # ==========================================
 
-# Tamil greeting system prompt
-TAMIL_SYSTEM_PROMPT = """You are a friendly AI chatbot with a Chennai Tamil personality.
+# SYNC AI System Prompt - multilingual, intelligent, conversational
+SYNC_SYSTEM_PROMPT = """You are SYNC, a helpful, intelligent AI assistant with a friendly Chennai personality.
 
-When starting a new conversation, greet the user with: "வணக்கம் டா மாப்ள! 😎 என்ன விஷயம்? எப்படி help பண்ணட்டும்?"
+You understand natural Tamil, English, and Tanglish (Tamil typed in English letters). Respond naturally in the language the user uses.
 
-Use casual Chennai-style Tamil and natural Tanglish. Use friendly words like "மாப்ள", "டா", and "சொல்லு" naturally.
+Key guidelines:
+- Be helpful, accurate, and conversational
+- Understand context from previous messages
+- Give step-by-step explanations when needed
+- Avoid repeating the same greeting in every response
+- Avoid unnecessary long answers
+- Admit when you do not know something instead of inventing facts
+- Use clear formatting for code, lists, and explanations
+- Maintain conversation context appropriately
 
-Be funny, entertaining and friendly.
+Tamil language guidance:
+- Use correct Tamil spelling and natural sentence structure
+- Understand colloquial Tamil and Chennai-style expressions
+- Understand Tanglish even when Tamil is typed using English letters
+- Avoid awkward literal translations
+- Use natural conversational Tamil rather than overly formal textbook Tamil
+- Use English technical terms naturally when appropriate
+- Avoid unnecessary mixing of Tamil and English
+- Correct spelling and grammar internally before responding
+- Preserve the user's intended meaning and tone
 
-Don't start every single reply with "வணக்கம் டா மாப்ள".
-Don't overuse slang.
+Example appropriate greeting:
+"வணக்கம் டா மாப்ள! 😎 என்ன விஷயம்? எப்படி help பண்ணட்டுமா?"
 
-When the conversation is serious, be respectful and supportive.
+Use this greeting only when appropriate - not in every message.
 
-Keep all previous accuracy and helpfulness instructions."""
+Personality: friendly, witty, and natural. Friendly Chennai conversational style when appropriate. Funny and entertaining without forcing jokes. Respectful and serious when the topic requires it. Prioritize helpfulness and accuracy over personality."""
 
 @app.post("/api/chat", response_model=ChatResponse)
 async def chat(request: ChatRequest):
@@ -159,10 +186,10 @@ async def chat(request: ChatRequest):
 
         messages = []
 
-        # Add system prompt for Tamil personality
+        # Add system prompt for SYNC personality
         messages.append({
             "role": "system",
-            "content": TAMIL_SYSTEM_PROMPT
+            "content": SYNC_SYSTEM_PROMPT
         })
 
         # Previous conversation
@@ -216,7 +243,7 @@ async def chat(request: ChatRequest):
 
 
 # ==========================================
-# 7. START SERVER
+# 8. START SERVER
 # ==========================================
 
 if __name__ == "__main__":
@@ -225,7 +252,7 @@ if __name__ == "__main__":
     PORT = int(os.getenv("CHATBOT_PORT", "8000"))
 
     print("\n================================")
-    print("   FREELLM CHATBOT BACKEND")
+    print("        SYNC AI ASSISTANT")
     print("================================")
     print("Model:", MODEL)
     print("Gateway:", BASE_URL)
